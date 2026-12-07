@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Autocomplete for Actions: System One from the UI to the DB — Scott Roberts, Workday | AI 工程师中文版</title>
+<meta name="description" content="Workday’s Scott Roberts shows how a fast, inexpensive judgment from Jev can pick an action card while an employee types or score every résumé in a DuckDB query." />
+<link rel="stylesheet" href="../../assets/style.css" />
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../../index.html">AI 工程师 · 中文版</a>
+  <nav class="topnav"><a href="../../index.html">全部演讲</a></nav>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <a class="back" href="../../index.html">← 全部演讲</a>
+    <h1>Autocomplete for Actions: System One from the UI to the DB — Scott Roberts, Workday</h1>
+    
+    <div class="meta"><span class="speaker">Scott Roberts</span> · AI Engineer Code Summit 2026 · 12:26</div>
+    <div class="tags"><a class="tag" href="../../index.html#topic=inference">推理</a></div>
+    <div class="actions">
+      <a class="btn primary" href="#article">阅读全文</a>
+      <a class="btn" href="#slides">幻灯片</a>
+      <a class="btn" href="#transcript">逐字稿</a>
+      <a class="btn" href="https://ai.engineer/talks/5hhlNHRVxB4-autocomplete-actions-system-one-from-ui-db" target="_blank" rel="noopener">英文原页 ↗</a>
+    </div>
+  </section>
+
+  <section class="player-wrap">
+    <div class="player"><div id="yt" data-video="5hhlNHRVxB4"></div>
+      <a class="yt-fallback" href="https://www.youtube.com/watch?v=5hhlNHRVxB4" target="_blank" rel="noopener">在 YouTube 打开 ↗</a></div>
+    <aside class="chapters">
+      <div class="now"><div class="label">正在播放 <span id="clock">0:00</span></div><div id="nowTitle" class="now-title">How much thinking does a decision need?</div></div>
+      <div class="label row">章节跳转 <span>共 5 节</span></div>
+      <ol id="chapterList" class="chapter-list"><li data-t="12"><span class="ts">0:12</span><span>How much thinking does a decision need?</span></li><li data-t="288"><span class="ts">4:48</span><span>The search box can start filling out the form</span></li><li data-t="430"><span class="ts">7:10</span><span>Who decides which card appears and what goes in it?</span></li><li data-t="509"><span class="ts">8:29</span><span>What if every résumé went straight to the scorer?</span></li><li data-t="630"><span class="ts">10:30</span><span>A data pipeline does not qualify you to do plumbing</span></li></ol>
+    </aside>
+  </section>
+
+  <section id="slides" class="block">
+    <div class="block-head"><h2>幻灯片章节</h2><div class="slide-nav"><button class="icon" id="slidePrev">←</button><button class="icon" id="slideNext">→</button></div></div>
+    <p class="muted">共 18 组幻灯片与演示 · 时间戳为近似值</p>
+    <div id="slideStrip" class="slide-strip"><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/ac46ed9fe8c7978e44dc14b48ff07917f87f184b10a18249913e471963f543de.webp" alt="A flowchart shows a user request leading to tool selection, execution, evaluation and a decision to repeat or answer. Three gold decision boxes are marked as LLM calls." loading="lazy" data-lb="0" data-cap="The basic agent loop" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>The basic agent loop</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>In Roberts’s example, the agent made three frontier LLM calls per turn to pick a tool, judge its result, and decide whether to answer or loop again. Even a simple yes/no decision incurred the cost of slow, deliberate reasoning.
+
+The basic agent loop
+
+User request
+
+DECIDE
+Which tool next?
+LLM call today
+
+Tool runs
+
+JUDGE
+Did that step work?
+LLM call today
+
+DECIDE
+Done, or loop again?
+LLM call today
+
+loop
+done
+Answer
+
+EVERY GOLD BOX
+is a small decision: a choice, or a yes/no.
+
+Each one was a call to a frontier LLM, on every turn.
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="68">▶ 1:08</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/621ec5775ce89f5515e585fca42f31267801a08e1c65b9fd53fe40ca37f47cd2.webp" alt="Five requirements call for latency under 100 milliseconds, context-aware decisions, no training or model maintenance, support for multiple tasks and low enough cost for every turn." loading="lazy" data-lb="1" data-cap="What we were looking for" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>What we were looking for</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Roberts wanted one model that could read context and make routine decisions anywhere in the agent loop. It had to respond in under 100 ms, cost little enough to call on every turn, and work without labeled data, training runs or model upkeep.
+
+What we were looking for
+
+FAST  Under 100 ms, so it fits anywhere in the loop
+SMART  Reads the context and gets the obvious answer right
+EASY  No labels, no training run, no model to maintain
+GENERALIZED  One model for routing, judging, matching and UI
+CHEAP  Cheap enough to ask on every turn
+
+Interface text:
+Autocomplete for Actions: System One from the UI to the DB</pre></details>
+        <button class="ts" data-t="121">▶ 2:01</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/9cdaa4d0139823a4e25aa2585fcdc0b952a0bd02319ef24d8751fac079b11d02.webp" alt="Two code examples illustrate conditional branching and case selection. Three panels explain how Jev uses NOUL for yes-or-no probabilities, CHOICE for selecting options and SCORE for ranking items." loading="lazy" data-lb="2" data-cap="In code, it's a conditional" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>In code, it's a conditional</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Jev fills in the question marks in ordinary code. An if can test whether NOUL’s yes/no probability exceeds 0.8. CHOICE picks among up to 255 options and gives a probability for each. SCORE ranks items on levels you define.
+
+In code, it's a conditional
+
+IF / THEN
+# every harness is full of these
+if ???:
+    continue_plan()
+elif ???:
+    retry_with_refined_query()
+else:
+    escalate_to_llm_review()
+
+SWITCH / CASE
+match ???:
+    case &quot;time_off&quot;:    open_card()
+    case &quot;pay_slip&quot;:    open_card()
+    case &quot;find_person&quot;: open_card()
+    case _:             just_chat()
+
+JEV HAS A PRIMITIVE FOR EACH
+
+NOUL fills the if
+if noul(step, q) &gt; 0.8:
+The probability that a yes/no is true.
+
+CHOICE fills the switch
+match choice(msg, cards):
+One of up to 255 options, with a probability for each.
+
+SCORE fills the sort
+sorted(rows, key=score)
+Places each item on levels you describe, so you can rank.
+
+Interface text:
+Autocomplete for Actions: System One from the UI to the DB</pre></details>
+        <button class="ts" data-t="149">▶ 2:29</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/66c4197af36b51b336e6a1c928954bcfca8ab1cb84419ed91171047d523c34b4.webp" alt="Two columns compare traditional classifiers with Jev's runtime text questions and probabilistic answers. Four examples cover card routing, checking whether a step worked, matching machine-learning experience and asking whether a fish is a pet." loading="lazy" data-lb="3" data-cap="An artificial general classifier" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>An artificial general classifier</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>A traditional classifier needs retraining when the question changes. Jev takes the question as text at runtime and returns a typed answer with a probability. The same model can route a request, judge whether a step worked or screen a résumé for ML experience.
+
+An artificial general classifier
+
+TRADITIONAL CLASSIFIER
+One question per model
+• Collect labeled examples
+• Run a training job
+• Retrain when the question changes
+
+JEV
+Any question, written as text
+• No labels, no training run
+• Ask a new question at runtime
+• A typed answer with a probability
+
+ONE MODEL, NO TRAINING, VERY DIFFERENT QUESTIONS
+
+Which card does this person want?
+routing
+
+Did that step work?
+0.9 confidence
+
+Has this person shipped ML?
+matching
+
+Is a fish a pet?
+simple question
+
+Interface text:
+Engineer
+Summit
+ENTED BY
+DeepMind
+Autocomplete for Actions: System One from the UI to the DB</pre></details>
+        <button class="ts" data-t="217">▶ 3:37</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/d609750271c539989acc797abae31377e600b14bb2f5c879f3f1236ce32bc469.webp" alt="A fish illustration accompanies the question “Is a fish a pet?” Without additional context, Jev returns 0.52 on a probability scale. Two remaining panels contain question marks." loading="lazy" data-lb="4" data-cap="Nobody trained it on fish" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Nobody trained it on fish</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Asked “Is a fish a pet?” with no context, Jev gives yes a probability of 0.52, almost exactly the midpoint marked “unsure”. Roberts shows what’s missing by asking again with the fish in a bowl, then on his plate.
+
+Nobody trained it on fish
+MEASURED · LIVE JEV CALL
+
+NOUL  “Is a fish a pet?”
+Same question, new context
+
+1
+QUESTION
+Is a fish a pet?
+No ownership or situation given
+0.52
+
+?
+
+?
+
+Probability scale: 0 · no | 0.5 · unsure | 1 · yes
+Marker: 1
+
+Live Jev calls, jev-1.13.0, 2026-09-28. The marker is the returned probability. Each call cost about $0.00001.
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="241">▶ 4:01</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/b8d6e76d14550a823d23bb3c385bf99fc5ac4864f2232c3d5355fcc5a702999d.webp" alt="Section title reading “Autocomplete for Actions” beside a vertical teal-to-yellow gradient." loading="lazy" data-lb="5" data-cap="Autocomplete for Actions" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Autocomplete for Actions</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Autocomplete can guess that you want a day off. What would it take to help you act on that request? Scott Roberts introduces Workday demos that use simulated data, aren’t in production, and may never ship.
+
+Autocomplete for
+Actions
+
+Interface text:
+Autocomplete for Actions: System One from the UI to the DB</pre></details>
+        <button class="ts" data-t="273">▶ 4:33</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/69d3025f70464be358eb72831d73f41fc173b64e90e5b7400496c16fdbd9aebb.webp" alt="A Google search screenshot shows an unfinished query about taking next week off, with suggested completions including “off” and “off from work.”" loading="lazy" data-lb="6" data-cap="Autocomplete for words" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Autocomplete for words</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Type “i want to take next week o” and Google already suggests “off from work”. Autocomplete can finish the query, but you still have to figure out how to request the time off.
+
+Autocomplete for words
+
+Google
+i want to take next week o
+
+off
+off from work
+or next week
+on general hospital
+on american horror story
+or so
+
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday
+
+Interface text:
++
+AI Mode →</pre></details>
+        <button class="ts" data-t="302">▶ 5:02</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/44baa42f1095aa2da7fc8bede4ca7c998166ca6483c431573382de40e314c117.webp" alt="Three rows compare search completing a word, a code editor completing a Python import, and Workday turning a partial phrase into a filled-in time-off request." loading="lazy" data-lb="7" data-cap="From words to actions" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>From words to actions</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Search completes “next week o” with two more letters. A code editor can finish a Python import. In the highlighted Workday example, the same unfinished phrase gives the user a filled-in time-off request.
+
+From words to actions
+
+SEARCH
+your next word
+next week off
+
+CODE EDITOR
+your next line of code
+import pandas as pd
+
+WORKDAY
+your next task
+next week o → time-off request, filled in
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="317">▶ 5:17</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/65160b45a99e0db79f88eab1b136c81fa86baaa4168e43dc6dfa602ec158fe60.webp" alt="A partially typed time-off request opens a November 2026 calendar with a week highlighted and a leave-type selector below." loading="lazy" data-lb="8" data-cap="Requesting time off with autocomplete" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Requesting time off with autocomplete</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>In the demo, Jev opens Workday’s time-off form before the user finishes typing. The prompt ends with “on wedn” and the calendar still highlights the full week of November 16–22, 2026. The user can choose a leave type below.
+
+Request time off
+
+I need to take time off next week on wedn
+
+November 2026
+Mon  Tue  Wed  Thu  Fri  Sat  Sun
+                                1
+  2    3    4    5    6    7    8
+  9   10   11   12   13   14   15
+ 16   17   18   19   20   21   22
+ 23   24   25   26   27   28   29
+ 30
+
+Type    Choose a type
+
+Interface text:
+Esc to dismiss
+Cancel
+Continue in chat</pre></details>
+        <button class="ts" data-t="336">▶ 5:36</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/c4c4f6a89f6d4b34bdcb391c8a4daa201276ae628f03adf804703fe30aa36e2e.webp" alt="Yellow dots mark each word of a time-off request. Jev evaluates intent after each word or a short pause, taking 55–105 milliseconds per judgment at approximately $20 per million judgments." loading="lazy" data-lb="9" data-cap="A judgment on every word" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>A judgment on every word</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Each yellow dot marks a fresh prediction of what the user wants. Jev checks after every word or a short pause, so the interface can appear before the user finishes typing. Roberts reports 55–105 ms per judgment and about $20 per million judgments.
+
+A judgment on every word
+
+I need to take time off next week
+
+Jev answers again at every word, or after a short pause.
+
+55–105 ms
+per judgment
+
+≈ $20
+per million judgments
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="435">▶ 7:15</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/20a17a73dcdb46d55d4050ac6299726644ffdf0a39c9012d34e7c5658031f911.webp" alt="An illustrative workflow assigns a 94% score to a time-off request, checks the card threshold, fills in jury duty and the requested date, and lets the user submit. Uncertain requests remain in chat." loading="lazy" data-lb="10" data-cap="Two questions, then the right screen" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Two questions, then the right screen</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>In this example, Jev scores the time-off card at 94%. If that clears the card owner’s threshold, Jev fills in jury duty and Wed 18 Nov in one request for the user to review and submit. Otherwise, the conversation stays in chat.
+
+Two questions, then the right screen
+ILLUSTRATIVE
+
+1 User types
+“I need to take time off next week on Wednesday for jury duty”
+
+Jev Picks Card
+2 Which card?
+One shared Choice
+Request time off 94%
+Time-off balance 3%
+Book a meeting 1%
+Just chat 2%
+
+Code: above card owner’s bar?
+
+Jev Answers Domain Questions Simultaneously
+3 The card
+Which kind of leave?
+Jury Duty
+Which day?
+Wed 18 Nov
+All questions in a single request
+
+4 User checks and send
+Submit
+
+Not sure? Nothing pops up, you just chat. Falling back to chat is always safe.
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="453">▶ 7:33</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/30ac67f51386e581e0efbaf1292244869c35cc592db6270e73522b1334a79667.webp" alt="Two panels explain shared routing and team-owned card questions, with evaluation required before merging. A highlighted result reports 96% correct routing across seven cards and a chat fallback." loading="lazy" data-lb="11" data-cap="Built so teams don't break each other" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Built so teams don't break each other</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Jev picks the card. Each team owns the questions that fill it in. Before merging a new card, the team must pass shared tests to catch routing conflicts. In initial experiments, Jev routed 96% of test messages correctly across seven cards and the option to keep chatting.
+
+Built so teams don't break each other
+
+Two Steps
+The front door asks one shared question.
+Each team owns the questions on its own card.
+
+Eval for Merge
+A team adding a card must pass the shared test messages first.
+
+96% of test messages routed to the right place, across 7 cards plus “just chat”
+
+Built in Stockholm by: Neha Hirve and Viktor Malmedal
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="475">▶ 7:55</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/dd71f7c69c683ad497b71eacc97dec8b2530faa97e5f8d03dca2a780ffcbe732.webp" alt="A section heading introduces the recruiter’s task of building a shortlist from a pile of resumes." loading="lazy" data-lb="12" data-cap="Now the recruiter" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Now the recruiter</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>A recruiter has hundreds of resumes for one opening. Which candidates should they review first? Roberts starts with the conventional approach of retrieving likely matches and reranking them to build a shortlist.
+
+Now the recruiter
+
+A pile of resumes and a shortlist to build
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="520">▶ 8:40</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/b20a477361dbcac42933198e89a6a2b79bbcfae8132aa02c3ebf5192ac62a3ea.webp" alt="Qwen and Cohere use embeddings, vector databases and similarity search before reranking. Jev evaluates each row directly without embedding or retrieval. A sidebar shows a sample resume relevance prompt." loading="lazy" data-lb="13" data-cap="Retrieval three ways: Qwen, Cohere and Jev" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Retrieval three ways: Qwen, Cohere and Jev</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Qwen and Cohere use vector similarity to narrow the resume pool before reranking. Cohere scores relevance, while Qwen estimates the probability of a job match. Jev can ask the same match question of every resume directly, skipping retrieval.
+
+Retrieval three ways: Qwen, Cohere and Jev
+
+QWEN | COHERE | JEV
+
+EMBEDDING
+Embedding | Embedding | No embedding
+Vector database | Vector database
+
+RETRIEVAL
+Similarity search | Similarity search | No retrieval
+
+RERANKING
+Instructed yes/no judgment | Relevance scoring | Any typed judgment
+P(match) | Relevance score | Whatever question you ask
+
+QWEN RERANKER INPUT
+
+Instruction:
+Determine whether this candidate's resume is relevant to this job requirement.
+
+Query:
+&lt;JOB DESCRIPTION&gt;
+
+Document:
+&lt;RESUME&gt;
+
+The reranker already asks a yes/no question. Jev asks it of every row directly: no embeddings, no vector database, no retrieval.
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="561">▶ 9:21</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/2e380659b760acd6869b6dcb2a72d764398f4505cb9f8d46eb5f654b41219456.webp" alt="Highlighted SQL scores resumes against a question about fraud or trust and safety experience, sorts scores in descending order and returns up to 20 candidates. The slide states that no classifier training or index is required." loading="lazy" data-lb="14" data-cap="Natural language inside the query" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Natural language inside the query</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>A DuckDB function asks Jev how likely each of 117 synthetic résumés is to show experience with fraud or trust and safety. SQL sorts the scores and returns the top 20. Roberts can change the question without training a classifier or building an index.
+
+Natural language inside the query
+
+scratch.sql · .read in jev_shell.py · 117 RESUMES, MADE-UP NAMES
+
+SELECT substr(name, 1, 22) AS candidate,
+       round(jev_noul(resume_body,
+         'Has this person worked on fraud, or trust and safety problems?'
+       ), 2) AS score
+FROM pool
+ORDER BY score DESC
+LIMIT 20;
+
+a question in plain English
+No classifier to train. No index to build.
+
+Interface text:
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday</pre></details>
+        <button class="ts" data-t="573">▶ 9:33</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/10bf8c28ffdb2e62e15adc98a14cedc03ea3766d851f3127ace88ef13fcb8149.webp" alt="A SQL editor shows a natural-language résumé scoring query. The adjacent terminal displays 20 ranked synthetic candidates with scores from 0.98 to 0.89 and execution statistics for 117 requests." loading="lazy" data-lb="15" data-cap="Ranking résumés by fraud and trust and safety experience" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Ranking résumés by fraud and trust and safety experience</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Jev scores each synthetic résumé against a plain-English question about fraud or trust and safety experience. SQL returns the top 20, with scores from 0.98 to 0.89. The 117 requests took 2.71 seconds of wall time with no cache hits.
+
+-- Live demo scratchpad. Edit the question below, save, then type .read in je[illegible]
+--
+--   Terminal 1:  ../.venv/bin/python jev_shell.py
+--   Terminal 2:  your editor, open this file
+--
+-- Change the text inside the quotes, save, and type .read in the shell. Ever[illegible]
+-- is a real API call: about 0.3 seconds and $0.0005 for all seven candidates[illegible]
+-- have already asked come back from cache instantly and free.
+
+SELECT substr(name, 1, 22) AS candidate,
+       round(jev_noul(resume_body,
+
+'Has this person worked on fraud, or trust and safety problems?'
+
+-- 'Is this person qualified to perform plumbing?'
+
+), 2) AS score
+FROM
+      -- candidates
+      pool
+ORDER BY score DESC
+limit 20
+
+candidate          score
+varchar            double
+Eitan Shalev        0.98
+Oliver Brandt       0.98
+Elena Vasquez       0.98
+Caleb Sharma        0.98
+Hassan Petrov       0.98
+Eleni Lindqvist     0.98
+Alex Ueda           0.98
+Meera Fernandes     0.98
+Sanjay Rossi        0.98
+Jordan Mbeki        0.98
+Viktor Kimura       0.97
+Juana Santos        0.97
+Bilal Halvorsen     0.97
+Omar Diallo         0.97
+Viktor Delgado      0.96
+Maja Bakker         0.96
+Grace Adeyemi       0.91
+Carmen Delgado       0.9
+Megan Cartwright     0.9
+Sage Yilmaz         0.89
+
+20 rows        2 columns
+
+[2.71s wall | 117 request(s), 117 question(s), 0 cache hit(s), 69582+4015 tokens, 22.88s API, $0.002922]
+jev&gt;
+jev&gt;
+jev&gt;
+
+AI Engineer
+Code Summit
+PRESENTED BY
+Google DeepMind
+
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday
+
+Interface text:
+scratch.sql
+Users &gt; scott.roberts &gt; dev &gt; jev-demo &gt; resume-demo &gt; scratch.sql</pre></details>
+        <button class="ts" data-t="618">▶ 10:18</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/67aaf11e54fd61bb32a19ad6bb96d8da13f5afcb5103630ae523bf0dc41f692d.webp" alt="A SQL editor shows the previous fraud and trust and safety question commented out and a plumbing qualification question enabled. The adjacent Jev and DuckDB terminal awaits input." loading="lazy" data-lb="16" data-cap="Demo: change the question" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Demo: change the question</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Roberts keeps the SQL ranking logic and switches from fraud experience to plumbing qualifications. He’s testing whether Jev can avoid a false match a keyword search might make when a synthetic résumé mentions a data pipeline.
+
+Demo: change the question
+
+-- Live demo scratchpad. Edit the question below, save, then type .read in je[illegible]
+--
+--   Terminal 1:  ../.venv/bin/python jev_shell.py
+--   Terminal 2:  your editor, open this file
+--
+-- Change the text inside the quotes, save, and type .read in the shell. Ever[illegible]
+-- is a real API call: about 0.3 seconds and $0.0005 for all seven candidates[illegible]
+-- have already asked come back from cache instantly and free.
+
+SELECT substr(name, 1, 22) AS candidate,
+       round(jev_noul(resume_body,
+
+--'Has this person worked on fraud, or trust and safety problems?'
+
+'Is this person qualified to perform plumbing?'
+
+), 2) AS score
+FROM
+      -- candidates
+      pool
+ORDER BY score DESC
+limit 20
+
+scott.roberts@[illegible] resume-demo % ../.venv/bin/python jev_shell.py --no-cache
+
+Jev + DuckDB resume screening shell
+  functions: jev_noul  jev_noul_c  jev_score  jev_score_conf
+             jev_choice  jev_choice_d  jev_choice_d_conf  jev_choice_p  jev_ask
+  .list to see saved queries, .help for commands, .quit to exit
+
+cache: off, every call goes to Jev live
+
+jev&gt;
+
+Autocomplete for Actions: System One from the UI to the DB
+Scott Roberts / Principal Engineer, Agent Factory
+workday
+
+Interface text:
+scratch.sql
+Users &gt; scott.roberts &gt; dev &gt; jev-demo &gt; resume-demo &gt; scratch.sql</pre></details>
+        <button class="ts" data-t="629">▶ 10:29</button>
+      </div></article><article class="slide">
+      <img src="https://assets.ai.engineer/sites/aiecode2025/sha256/6eb239a8d7fb1a0579ace2380d7815a3002e61949efd5034a1aebd503f471bc4.webp" alt="Quick work means identifying intent and solving the problem promptly. Deep work means narrowing large datasets with questions anyone can write in plain language." loading="lazy" data-lb="17" data-cap="Quick work and deep work" referrerpolicy="no-referrer" />
+      <div class="body">
+        <h3>Quick work and deep work</h3>
+        
+        <details><summary>幻灯片原文</summary><pre>Roberts sees two uses for Jev. For quick work, it figures out what someone wants so they can get on with the task. For deep work, it lets anyone ask a plain-language question to narrow down a large dataset.
+
+QUICK WORK
+Decide intent quickly and solve the problem.
+
+DEEP WORK
+Cut large amounts of data down easily, with plain-language questions anyone can write.
+
+Scott Roberts · Workday</pre></details>
+        <button class="ts" data-t="713">▶ 11:53</button>
+      </div></article></div>
+  </section>
+
+  <section id="article" class="block article"><div class="article-grid">
+    <nav class="toc"><div class="label">本文目录</div><ol id="toc"><li><a href="#sec-1">How much thinking does a decision need?</a></li><li><a href="#sec-2">The search box can start filling out the form</a></li><li><a href="#sec-3">Who decides which card appears and what goes in it?</a></li><li><a href="#sec-4">What if every résumé went straight to the scorer?</a></li><li><a href="#sec-5">A data pipeline does not qualify you to do plumbing</a></li></ol></nav>
+    <div>
+      <div class="label accent">阅读全文</div>
+      <h2 class="article-title">Autocomplete for Actions: System One from the UI to the DB</h2>
+      <div class="lede"><p>Workday’s Scott Roberts shows how a fast, inexpensive judgment from Jev can pick an action card while an employee types or score every résumé in a DuckDB query. The two prototypes put the same model to work at very different speeds and scales.</p></div>
+      <section class="section" id="sec-1">
+      <div class="section-head"><span class="num">01</span>
+      <button class="seek" data-t="12">▶ 0:12</button></div>
+      <h3>How much thinking does a decision need?</h3>
+      <p>Checking your last paycheck should take a moment. Finding the strongest candidates in a pile of hundreds of résumés can take hours. Both jobs turn up at Workday, where more than 11,000 organizations use its tools. Put a general-purpose agent in charge of either job and even the quick one can get quite involved.</p>
+<p>The agent decides what to do, runs a tool, judges whether it worked and goes around again if necessary. Each decision can incur another large language model call. Scott Roberts, a principal engineer at Workday, calls this a problem of too much intelligence. In the language of System One and System Two thinking, the application keeps paying for slow, deliberate System Two reasoning even when all it needs is a quick judgment about which branch to take.</p>
+<p>From a programmer’s perspective, <strong>Jev</strong> supplies the conditional. Its answers are useful in three closely related ways. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=128s" target="_blank" rel="noopener">2:08</a></p>
+<p>- <strong>Probability.</strong> Ask whether a condition holds and get an estimate of how likely it is. An agent can use that judgment to decide whether a step worked.
+- <strong>Classification.</strong> Give the model a set of possible categories and use its choice to route a request.
+- <strong>Ranking.</strong> Ask the same question about several items, then sort them by their scores.</p>
+<p>Roberts’s first objection was that classifiers already do this. What surprised him was how little work it took to change the question. With a task-specific classifier, his team would assemble a trusted set of labeled examples, train the model and revisit that work as new data arrived. In these experiments, the team could give Jev a new question and immediately try it on examples without training a classifier for that question.</p>
+<p>Consider the question <em>Is a fish a pet?</em> Jev came back roughly fifty-fifty, a sensible answer to an underspecified question. What happens if you tell it where the fish is? A bowl makes the pet interpretation plausible. A dinner plate pretty much rules it out. Roberts puts the turnaround for asking again at about 20 milliseconds in this example. That makes it practical to reconsider an ambiguous answer as soon as more context arrives. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=228s" target="_blank" rel="noopener">3:48</a></p>
+<p>Workday tried that idea in two prototypes for its <a href="https://www.workday.com/en-us/ai-agents/sana.html" target="_blank" rel="noopener">Sana</a> experience. Both used synthetic data, including the payroll records and résumés. Neither was in production at the time of the talk, and Workday had made no commitment to ship them.</p>
+<figure><img src="https://ai.engineer/api/talk-essay-media/ac46ed9fe8c7978e44dc14b48ff07917f87f184b10a18249913e471963f543de" alt="A flowchart shows a user request leading to tool selection, execution, evaluation and a decision to repeat or answer. Three gold decision boxes are marked as LLM calls." loading="lazy" class="zoom" referrerpolicy="no-referrer" /><figcaption>A flowchart shows a user request leading to tool selection, execution, evaluation and a decision to repeat or answer. Three gold decision boxes are marked as LLM calls.</figcaption></figure>
+<p>In Roberts’s example, the agent made three frontier LLM calls per turn to pick a tool, judge its result, and decide whether to answer or loop again. Even a simple yes/no decision incurred the cost of slow, deliberate reasoning.</p>
+    </section>
+<section class="section" id="sec-2">
+      <div class="section-head"><span class="num">02</span>
+      <button class="seek" data-t="288">▶ 4:48</button></div>
+      <h3>The search box can start filling out the form</h3>
+      <p>Suppose autocomplete correctly guesses that you want to take a day off next week. You now have a perfectly good sentence and still have to find a way to request leave. In Workday’s prototype, the same partial request brings up the interface for taking time off. As more words arrive, Jev reassesses what the employee wants and the interface can change with it. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=288s" target="_blank" rel="noopener">4:48</a></p>
+<p>For a payslip, the whole interaction fits in search. Asking what you earned last pay period brings up a card for that period. The amount starts hidden, and you can reveal it right there. There’s little for a conversational agent to add once the correct payslip is in front of you.</p>
+<p>Booking a meeting makes the progression easier to see. How much of the invitation can the interface prepare before the employee finishes typing? The request starts with the intent to book a meeting. Next Friday supplies the date, 2 p.m. supplies the time, and <em>with my boss</em> identifies whom to invite. The interface resolves that relationship to a named colleague. By the end of the demo, the meeting is booked. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=378s" target="_blank" rel="noopener">6:18</a></p>
+<p>The meeting example separates two things that ordinary text completion tends to run together. The application knows which form to show well before it knows what belongs in every field. A directory lookup can take an even shorter route. An employee might know a colleague’s name or only which part of the organization they run. Once the right person comes up, the employee can click to email them.</p>
+    </section>
+<section class="section" id="sec-3">
+      <div class="section-head"><span class="num">03</span>
+      <button class="seek" data-t="430">▶ 7:10</button></div>
+      <h3>Who decides which card appears and what goes in it?</h3>
+      <p>The important unit of cost here is a judgment. A single search can require several as the employee types. Roberts estimates roughly $20 per million judgments for this use case. At that price and with a quick enough response, the application can reconsider intent at about the same cadence as conventional typeahead. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=430s" target="_blank" rel="noopener">7:10</a></p>
+<p>Jev makes the shared decision about which card can help. The team that owns that part of the product decides what questions to ask to fill out its card progressively. For a meeting, the date, time and attendee matter. For a payslip, the pay period matters. If none of the available cards can handle the request, the employee can keep chatting.</p>
+<p>That division of work creates a specific failure mode. A new card can work perfectly on its own and still attract requests that used to go to the right place. Before merging a card, Workday runs an evaluation to check for those collisions. In the initial experiment, Jev achieved <strong>96% routing accuracy across seven cards and a continue-chatting option</strong>. Completing the fields correctly and carrying out the task are separate questions.</p>
+<p>Where does a partially typed request go?
+The shared routing decision can leave the employee in chat. When it selects a card, the words typed so far also supply details that the domain team’s questions can use to fill the card.
+- Request so far — Book a meeting next Friday at 2 p.m. with my boss.
+- Jev predicts intent — Reconsider the choice as more words arrive.
+- Continue chatting — No available card handles the request.
+- Meeting card — The scheduling team determines which details to ask for.
+- Fill the invitation — Use the date, time and relationship to identify when to meet and whom to invite.
+- Request so far → Jev predicts intent (Classify the request)
+- Jev predicts intent → Continue chatting (No suitable card)
+- Jev predicts intent → Meeting card (Scheduling intent)
+- Meeting card → Fill the invitation (Determines what to fill in)
+- Request so far → Fill the invitation (Supplies the details as they arrive)</p>
+    </section>
+<section class="section" id="sec-4">
+      <div class="section-head"><span class="num">04</span>
+      <button class="seek" data-t="509">▶ 8:29</button></div>
+      <h3>What if every résumé went straight to the scorer?</h3>
+      <p>A recruiter looking through hundreds of résumés has the opposite problem. The question can stay the same for the entire search. What changes on every judgment is the document. The aim is to get the most promising matches in front of the recruiter for review. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=509s" target="_blank" rel="noopener">8:29</a></p>
+<p>Roberts’s usual design would turn each résumé into an embedding, store the vectors in a vector database, retrieve a set of candidates and run a reranker over that set. Retrieval narrows the pile before the more specific judgment happens. If that judgment is cheap enough to apply to every row, the team can dispense with the embedding and retrieval stages altogether.</p>
+<p>How much of that pipeline can fit in a <code>SELECT</code>? In the prototype, the résumés live in DuckDB. A database function calls Jev with a résumé and a natural-language criterion, then returns the estimated probability of a match. The query gives that value a column name and orders the rows by it. The first run asks for about 20 results, looking for experience with fraud, trust or safety problems. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=568s" target="_blank" rel="noopener">9:28</a></p>
+<p>Plenty of résumés score highly. That’s an easy result to get excited about and a poor test of discrimination. The synthetic collection leans heavily toward machine learning, so experience relevant to the question is common. A more revealing test would keep the documents fixed and ask for a skill almost nobody in the collection should have.</p>
+<figure><img src="https://ai.engineer/api/talk-essay-media/b20a477361dbcac42933198e89a6a2b79bbcfae8132aa02c3ebf5192ac62a3ea" alt="Qwen and Cohere use embeddings, vector databases and similarity search before reranking. Jev evaluates each row directly without embedding or retrieval. A sidebar shows a sample resume relevance prompt." loading="lazy" class="zoom" referrerpolicy="no-referrer" /><figcaption>Qwen and Cohere use embeddings, vector databases and similarity search before reranking. Jev evaluates each row directly without embedding or retrieval. A sidebar shows a sample resume relevance prompt.</figcaption></figure>
+<p>Qwen and Cohere use vector similarity to narrow the resume pool before reranking. Cohere scores relevance, while Qwen estimates the probability of a job match. Jev can ask the same match question of every resume directly, skipping retrieval.</p>
+    </section>
+<section class="section" id="sec-5">
+      <div class="section-head"><span class="num">05</span>
+      <button class="seek" data-t="630">▶ 10:30</button></div>
+      <h3>A data pipeline does not qualify you to do plumbing</h3>
+      <p>A lot of those ML résumés mention <em>pipelines</em>. A loose lexical search for <em>pipe</em> could pick up people who build data or AI pipelines. Roberts changes the question to whether the person is qualified to do plumbing and cuts the result limit to five. The useful thing to inspect now is how well even the best match scores. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=630s" target="_blank" rel="noopener">10:30</a></p>
+<p>Where does the limit take effect? Using illustrative table and function names, the query has this shape.</p>
+<p>``<code>sql
+SELECT
+    resume_text,
+    match_probability(
+        resume_text,
+        'Is this person qualified to do plumbing?'
+    ) AS score
+FROM resumes
+ORDER BY score DESC
+LIMIT 5
+</code>``</p>
+<p>DuckDB returns five rows, and even those have very low match probabilities. That distinction matters. Sorting will always produce a first-place candidate in a nonempty collection. Keeping the score alongside the rank lets the recruiter see that the whole shortlist may be a poor fit.</p>
+<p>The query went over <strong>117 records in 2.3 seconds of wall time</strong>. <code>LIMIT 5</code> shortened the result list while Jev still had to judge the full collection. That’s the tradeoff for dropping the retrieval stage. Each new criterion requires work across the rows it applies to. The small synthetic example shows that a full pass was practical here and that the plumbing question resisted a misleading word match. It leaves open how well the approach scales or predicts actual job qualifications.</p>
+<p>Roberts’s closing suggestion is to revisit decisions you previously ruled out as too slow or expensive to repeat. In the search box, the team could afford to ask again whenever the employee supplied more context. In DuckDB, it could afford to ask about every résumé before deciding which ones deserved a closer look. The useful design question is what you would do differently if you could make that judgment as often as the job calls for. <a href="https://www.youtube.com/watch?v=5hhlNHRVxB4&amp;t=690s" target="_blank" rel="noopener">11:30</a></p>
+<figure><img src="https://ai.engineer/api/talk-essay-media/67aaf11e54fd61bb32a19ad6bb96d8da13f5afcb5103630ae523bf0dc41f692d" alt="A SQL editor shows the previous fraud and trust and safety question commented out and a plumbing qualification question enabled. The adjacent Jev and DuckDB terminal awaits input." loading="lazy" class="zoom" referrerpolicy="no-referrer" /><figcaption>A SQL editor shows the previous fraud and trust and safety question commented out and a plumbing qualification question enabled. The adjacent Jev and DuckDB terminal awaits input.</figcaption></figure>
+<p>Roberts keeps the SQL ranking logic and switches from fraud experience to plumbing qualifications. He’s testing whether Jev can avoid a false match a keyword search might make when a synthetic résumé mentions a data pipeline.</p>
+    </section>
+    </div></div></section>
+
+  <section id="takeaways" class="block"><h2>要点总结</h2><ul class="takeaways"><li>A fast probability estimate gives an application room to ask again when more context arrives. The fish example shows why an initially ambiguous answer can be useful.</li><li>Action autocomplete separates choosing a card from filling it in. Workday tested new cards for routing collisions and reported 96% accuracy across seven cards plus a chat fallback.</li><li>Scoring every row in DuckDB removes the need for a separate vector retrieval stage in this prototype. The plumbing query examined 117 synthetic résumés in 2.3 seconds, even though it returned only five.</li><li>Keep the score visible alongside the rank. All five top results can be weak matches, as they were when the query asked whether ML practitioners were qualified to do plumbing.</li></ul></section>
+
+  <section id="resources" class="block"><h2>延伸阅读</h2><ul class="resources"><li><a href="https://www.workday.com/en-us/ai-agents/sana.html" target="_blank" rel="noopener">Workday Sana</a> — Workday’s overview of the employee experience that provides the product context for the action-card experiments. The prototypes in the recording were exploratory.</li></ul></section>
+
+  <section id="transcript" class="block">
+    <div class="block-head"><h2>完整逐字稿</h2>
+      <div class="tools"><input id="tSearch" type="search" placeholder="搜索逐字稿…" /><label class="follow"><input type="checkbox" id="follow" checked /> 跟随视频</label></div></div>
+    <div id="transcriptList" class="transcript"><div class="tline" data-t="12"><span class="ts">0:12</span><span class="tx">Hey everyone, I promise I'm the last, uh, person on the hype train for Jev. Uh, I'm Scott. I'm from, uh, I'm from Workday, and I'm gonna go through how we're experimenting with Jev, uh, to drive, uh, new innovations in HR and finance tasks. Uh, exciting stuff. So, uh, at Workday, we have over eleven thousand different organizations that use our tools. And a lot of the problems that we deal with break down</span></div><div class="tline" data-t="42"><span class="ts">0:42</span><span class="tx">into kinda two different categories. So one is very quick actions they have to take. I wanna see my pay, I wanna ask for a day off. The other ones are, I have to dive into a ton of data, weed through it, try to figure out what's going on. And like many of your companies as well, we're trying to, you know, put agentic workflows around this. And so if you look at just a, a very simple, uh, agentic loop, you know, we have a user request. We try to decide what to do. We're running tools. We're judging, did we do</span></div><div class="tline" data-t="72"><span class="ts">1:12</span><span class="tx">a good job? Uh, and then over and over again until we finally get a result. Uh, now one of the problems here is that on each one of those, we're doing LLM calls, and there's two major problems with that. So one is, there's too much intelligence. So if we look at the System One versus S-System Two thinking, uh, we're doing a lot of slow, deliberate, very expensive thought processes at each one of those steps.</span></div><div class="tline" data-t="100"><span class="ts">1:40</span><span class="tx">Another problem is it's just the wrong tool for the job. So, you know, LLMs a lot of times are just a hammer, uh, looking for a nail. And, you know, we wanna figure out, like, what do we actually need? Uh, because clearly LLMs are not doing it. So we want something that is fast, uh, smart, easy to use, uh, it's generalized, and it's very, very cheap.</span></div><div class="tline" data-t="128"><span class="ts">2:08</span><span class="tx">So when we look at like from a code perspective, you know, what are we really looking at f-from a, from a Jev-like model? It's really just a conditional. If this happens, this should happen. Which one of these cases are the ones that I want to explore? And, you know, you've seen it among many of these presentations already, uh, but Jev has the primitives to allow us to do this. Uh, there's the probability. Is it, you know, this or that, and what's the probability? Uh, what are the different categories that</span></div><div class="tline" data-t="158"><span class="ts">2:38</span><span class="tx">this, uh, particular thing could fall into? And then you have the, uh, the scoring mechanism, which is basically probability and sort it.</span></div><div class="tline" data-t="168"><span class="ts">2:48</span><span class="tx">So, you know, this has been brought up, uh, as well. You know, my first thought when I saw, you know, the Jev models was, well, we already have classifiers. I've been doing this for a long time. How is it actually different? And as many of the speakers have talked about already, you know, with classifiers, I need to figure out, you know, what's my golden dataset. I have to train it. New data comes out. I have to iterate over and over. With Jev, just out of the box, it just worked. We plugged in our</span></div><div class="tline" data-t="198"><span class="ts">3:18</span><span class="tx">question, we classified it. We didn't really have to do anything. It generalized to our question. Uh, and so we started using it for a lot of the use cases that you've seen from some of the presenters already. Uh, so we use it for routing. That's kind of the canonical example. Um, you know, figuring out, did this step work, you know, as a judge? Uh, we looked at, uh, you know, resumes. You know, is this person qualified for ML work? Uh, and I wanna do kind of an</span></div><div class="tline" data-t="228"><span class="ts">3:48</span><span class="tx">overly simplified example as well. Um, so no one taught Jev like what a fish is. And so this is actually a question we asked, like, is a fish a pet? Well, fifty/fifty. Might be a pet sometimes, might not be. Um, and so, you know, if I ran into this, then I have to figure out, um, what do I do next? Maybe I can give it some more context. Oh, is a fish in a bowl a pet? You know, and after twenty milliseconds, I can ask this again. All right, that's great. Oh, is a fish on a p- on my plate a pet?</span></div><div class="tline" data-t="258"><span class="ts">4:18</span><span class="tx">Clearly not. Uh, so this is something that wasn't trained out of the box in seconds. It just worked. All right, so now on to some of the demos that we're do-- uh, that, um, uh, you know, we've done at Workday. So just a caveat on some of these. Um, it's not real data, so we're not using any of your, you know, resumes or payroll data. Uh, these are also not in production now and may or may not be in the future. So that's something our legal asked me to say. So let's get into, you know,</span></div><div class="tline" data-t="288"><span class="ts">4:48</span><span class="tx">some of the, uh, the demos. All right, so starting with autocomplete. So autocomplete starts to predict what you're trying to ask. It's just predicting the question. It's not helping you get to the answer. So as you start to type more, it's gonna guess like, oh, I want to figure out if this person wants to take a day off work. Great, you've guessed the question, but you really haven't, you know, helped me get to the answer. So what we wanna do is move from just predicting the word or the next</span></div><div class="tline" data-t="318"><span class="ts">5:18</span><span class="tx">block of code and actually help you finish the task. And so this is best shown with a, a demo that we have, where we go from predicting what you want to say to predicting what you wanna do. So hopefully the video plays. There we go. All right, so I need to take time off of, off of, uh, next week. And as I start to ask this, Jev is actually figuring out under the hood, okay, what, what more context do I have? How can</span></div><div class="tline" data-t="348"><span class="ts">5:48</span><span class="tx">I adjust this UI based on the information that I'm get-- that I'm getting? This is not something that we could have done with an LLM. We're getting... You know, we're, we're doing this, you know, in a loop while someone's asking. Um, the payslip. You know, you shouldn't have to go in and ask an agent, &quot;Hey, can you go find out how much I was paid?&quot; Uh, what you can do is just in the search say, &quot;What was my pay last period?&quot; Pops up an interface, allows you to unhide it,</span></div><div class="tline" data-t="378"><span class="ts">6:18</span><span class="tx">you know, see what your pay was in the last period. Very simple. Gets you to the action. Book a meeting. So I know that I wanna book a meeting, and, uh, I'm gonna wanna do it for next Friday. Let me do it at two PM. Oh, I wanna do it with my boss. Make sure that I get my, you know, my boss on this, uh, Logan McNeil. There we go. Meeting's booked. And then a final one that we have just for this example, but</span></div><div class="tline" data-t="408"><span class="ts">6:48</span><span class="tx">there's many more, uh, is finding a person. So in this one, I may have some semantic knowledge, like find the person who owns this part of the organization, or just like, who's Ashanti? I wanna contact her. Uh, pop it up, click on email. Good to go.</span></div><div class="tline" data-t="430"><span class="ts">7:10</span><span class="tx">All right, so what's happening under the hood? So because Jev is fast and cheap, uh, just like a typeahead, we could start to render a UI on this-- on, on that same cadence. We can look at as the words are coming, do a prediction of intent and start to render an, an interface. And, you know, we could do this at, you know, about twenty bucks for a million judgments. Uh, and the way that we're doing it is kinda twofold, um, or two parts, I should say. So</span></div><div class="tline" data-t="460"><span class="ts">7:40</span><span class="tx">first, Jev is picking the card of saying, &quot;What's the intent?&quot; All right, there's a card that's gonna help you out, and then the team that's responsible in that domain then can decide what are the questions to progressively fill out that card. And so there's sort of this two-step process. Uh, the first step is getting people in the front door, getting the right card up, and then the second one is making sure that you fill in that card to help them accomplish the task that they're after. Now, we have an eval on here before we merge any card.</span></div><div class="tline" data-t="490"><span class="ts">8:10</span><span class="tx">We wanna make sure that it doesn't collide with any other one. And at least in our initial experiments, you know, we, we've done s-seven cards or a just chat because it should... if there's no card to actually solve it, it should allow you to just continue chatting. Uh, we were able to get, you know, ninety-six percent accuracy on that.</span></div><div class="tline" data-t="509"><span class="ts">8:29</span><span class="tx">All right, so now on to the recruiter. So let's talk about the recruiter problem. All right, so this is not like a fast, uh, a task. It's something where recruiter has a pile of hundreds of resumes and has to figure out who has the best resume to accomplish the t-- uh, or fill the req that they're trying to fill. Now, I first wanna look at, like, how we would've done this before. Uh, we would've done, you know, an embedding, put the vectors in a vector DB, then had a retrieval layer, then have a</span></div><div class="tline" data-t="538"><span class="ts">8:58</span><span class="tx">reranker, and then figure out based on the reranker which ones that we wanna put in front of, uh, the recruiter. Uh, one interesting call-out is the Qwen reranker, uh, looks surprisingly similar to, uh, the, uh, the Jev process as well. Uh, and so that, that's kind of an interesting corollary if you've used that one before. Uh, but with Jev, we basically take out all the embedding steps. I don't have to train anything up. I don't have to do embedding. I don't have to put things in</span></div><div class="tline" data-t="568"><span class="ts">9:28</span><span class="tx">a vector database. Um, what I can do is just do a function on my database. So put all the resumes into a database, uh, use natural language to query it, iterate over every single one of them, and then just figure out which ones match my criteria. So, uh, I'll go into an, uh, you know, an actual demo of this exact same one. So here we have a SELECT statement, and so this is against a DuckDB,</span></div><div class="tline" data-t="599"><span class="ts">9:59</span><span class="tx">where we have a function that is gonna call Jev to figure out what's the probability that someone matches this criteria. We're gonna get it a score, and then we're gonna order by that score. Now I'm gonna do about twenty, and as I said, these are all fakes, and none of your resumes are in here, I promise. And then here we see, uh, these are very, uh, ML-focused, uh, synthetic data as well. So it's not a surprise that we would have, uh, very high hit rates against someone who's worked in fraud, trust, safety problems.</span></div><div class="tline" data-t="630"><span class="ts">10:30</span><span class="tx">Um, but let's look at-- Let's change this, uh, question. Let's, uh, be a little bit more adversarial on this one. So a lot of these resumes have the word pipeline in them. So it-- whether it's a data pipeline or an AI pipeline, uh, pipe's gonna come out. So let's just ask, like, is this person qualified to do plumbing? If you were gonna just do a lexical search, it might pick up some of these. So we put it into Jev and asked, you know, of all these ML res-resumes, let's, you know, trim the limit down to five here.</span></div><div class="tline" data-t="660"><span class="ts">11:00</span><span class="tx">Uh, go ahead and run it. And we can see, you know, that, um, very, very low probability on these. So these are ones that we would almost definitely throw out. And you can see the speed. So we went over a hundred and seventeen records. Uh, we had two point three seconds of wall time and spent almost nothing on this query to just iterate over everything. Uh, so Jev really kinda changed the game for us because every, every place where we're thinking either, either this is too expensive or it's too</span></div><div class="tline" data-t="690"><span class="ts">11:30</span><span class="tx">slow, we thought of new places to inject Jev into our pipeline. And so just to summarize, you know, the two areas that I went through are, one, where can we decide very quickly and get to the intent and get the person on their way? And then the second one is cut-- to cut down on some of the, you know, really deep work. How do we filter those out for, you know, our customers? And so I hope this th-- that this gave you a little bit of insight into the things that you can take back to,</span></div><div class="tline" data-t="720"><span class="ts">12:00</span><span class="tx">you know, your own companies and how-- and, you know, imagine the things that you can do with Jev in decision models as well. And that's my time. Thank you very much.</span></div></div>
+  </section>
+</main>
+<div id="lightbox" class="lightbox" hidden><button class="icon close" id="lbClose">✕</button><button class="icon" id="lbPrev">←</button><figure><img id="lbImg" alt="" referrerpolicy="no-referrer" /><figcaption id="lbCap"></figcaption></figure><button class="icon" id="lbNext">→</button></div>
+<script src="../../assets/talk.js"></script>
+<footer class="foot wrap">
+  中文版内容经授权翻译自 <a href="https://ai.engineer/talks" target="_blank" rel="noopener">AI Engineer</a> 的演讲库；视频版权归原作者所有。翻译仅供参考，如有出入以英文原文为准。
+</footer>
+</body>
+</html>
